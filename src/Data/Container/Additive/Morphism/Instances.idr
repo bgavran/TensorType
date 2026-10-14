@@ -444,8 +444,8 @@ namespace Sample
     (i : Fin n) ->
     AnyShpPos (selectShape shapes i) ->
     (index i xs).PosSet (index i shapes)
-  extractPos {shapes = (_ :: _)} FZ (Here x') = x'
-  extractPos {shapes = (_ :: _)} (FS j) (There rest) = extractPos j rest
+  extractPos {shapes = (_ :: _)} FZ x' = x'
+  extractPos {shapes = (_ :: _)} (FS j) rest = extractPos j rest
 
 
 
