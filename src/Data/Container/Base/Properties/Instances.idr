@@ -408,10 +408,7 @@ tensorIsDecidable @{cd :: cds}
 ||| The extension of a foldable container folds in its chosen order
 public export
 IsFoldable c => Foldable (Ext c) where
-  foldr @{Along toL} f z e = foldr
-    (\p, acc => f (index e p) acc)
-    z
-    (tabulate (toL.bwd (shapeExt e)))
+  foldr f z = foldr f z . toList . extMap mapToList
 
 ||| Every enumeration is a fold, forgetting the map from positions to indices
 %hint
