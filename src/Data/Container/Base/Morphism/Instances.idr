@@ -375,6 +375,16 @@ namespace BinTree
   inorder : BinTree =%> List
   inorder = !% \b => (numNodesAndLeaves b ** inorderBackward b)
 
+  public export
+  inorderForward : (b : BinTreeShape) ->
+    BinTreePos b -> Fin (numNodesAndLeaves b)
+  inorderForward LeafS AtLeaf = FZ
+  inorderForward (NodeS lt rt) (GoLeft p)
+    = weakenN (1 + numNodesAndLeaves rt) (inorderForward lt p)
+  inorderForward (NodeS lt rt) AtNode = shift (numNodesAndLeaves lt) FZ
+  inorderForward (NodeS lt rt) (GoRight p)
+    = shift (numNodesAndLeaves lt) (FS (inorderForward rt p))
+
 namespace BinTreeNode
   public export
   inorderBackward : (b : BinTreeShape) ->
@@ -389,6 +399,15 @@ namespace BinTreeNode
   public export
   inorder : BinTreeNode =%> List
   inorder = !% \b => (numNodes b ** inorderBackward b)
+
+  public export
+  inorderForward : (b : BinTreeShape) ->
+    BinTreePosNode b -> Fin (numNodes b)
+  inorderForward (NodeS lt rt) (GoLeft p)
+    = weakenN (1 + numNodes rt) (inorderForward lt p)
+  inorderForward (NodeS lt rt) AtNode = shift (numNodes lt) FZ
+  inorderForward (NodeS lt rt) (GoRight p)
+    = shift (numNodes lt) (FS (inorderForward rt p))
 
   -- Need to do some rewriting for preorder
   public export
@@ -413,6 +432,15 @@ namespace BinTreeLeaf
   public export
   inorder : BinTreeLeaf =%> List
   inorder = !% \b => (numLeaves b ** inorderBackward b)
+
+  public export
+  inorderForward : (b : BinTreeShape) ->
+    BinTreePosLeaf b -> Fin (numLeaves b)
+  inorderForward LeafS AtLeaf = FZ
+  inorderForward (NodeS lt rt) (GoLeft p)
+    = weakenN (numLeaves rt) (inorderForward lt p)
+  inorderForward (NodeS lt rt) (GoRight p)
+    = shift (numLeaves lt) (inorderForward rt p)
 
 -- public export
 -- traverseLeaf : (x : BinTreeShape) -> FinBinTreeLeaf x -> Fin (numLeaves x)

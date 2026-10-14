@@ -653,18 +653,31 @@ namespace All
   constantToVect [] = []
   constantToVect (bb :: bbs) = bb :: constantToVect bbs
 
+||| Isomorphism, at the moment not encoding the proofs that these are inverses
 public export
 record Iso (a, b : Type) where
   constructor MkIso
   forward : a -> b
   backward : b -> a
-  forwardBackward : (x : a) -> backward (forward x) = x
-  backwardForward : (y : b) -> forward (backward y) = y
 
-||| The identity isomorphism
 public export
 idIso : Iso a a
-idIso = MkIso id id (\_ => Refl) (\_ => Refl)
+idIso = MkIso id id
+
+public export
+voidIso : Iso Void (Fin 0)
+voidIso = MkIso absurd absurd
+
+||| Unit - Fin 1 isomorphism
+public export
+unitIso : Iso () (Fin 1)
+unitIso = MkIso (const FZ) (const ())
+
+public export
+boolIso : Iso Bool (Fin 2)
+boolIso = MkIso
+  (\case False => 0; True => 1) 
+  (\case 0 => False; 1 => True)
 
 -- ||| Duplicate of `index` from Data.Vect.Quantifiers.All, but with an
 -- ||| additional `public` export modifier
