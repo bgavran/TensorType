@@ -1,17 +1,22 @@
-
 # TensorType
 
 [![build](https://github.com/bgavran/TensorType/actions/workflows/build.yml/badge.svg)](https://github.com/bgavran/TensorType/actions/workflows/build.yml)
 
-> TLDR; NumPy reimagined with dependent types: native support for trees, braching and interaction
+**Tensor infrastructure for structured AI**
 
-TensorType is a framework for pure functional tensor processing, implemented in Idris 2. It
+> TLDR; PyTorch reimagined with dependent types: native support for trees, branching and interaction
+
+TensorType is a deep learning framework implemented in the dependently typed programming language [Idris 2](https://idris-lang.org/).
+Its tensors are built on [containers](#Technical-details), meaning they can take the shape of any data structure, allowing neural networks built on them to consume and produce structured data directly.
+
+TensorType:
 * is **type-safe**: tensor shapes, indexing and contractions are checked at compile time
 * **handles structured data natively**: supports tensors over trees, interaction protocols and arbitrary containers, instead of just rectangular arrays
 * **supports named axes**: axes are first-class objects carrying names, checked for consistency at call sites
 * **provides a familiar interface**: it aims to offer the standard NumPy/PyTorch API in a purely functional, dependently typed language
 
-At the moment its main purpose is enabling rapid prototyping of structured neural network architectures. For instance, it is expressive enough to [implement generalised cross-attention](https://github.com/bgavran/TensorType/blob/main/src/NN/Architectures/Transformer/Attention.idr#L9) (as described in the [Generalised Transformers blog post](https://glaive-research.org/2025/02/11/Generalized-Transformers-from-Applicative-Functors.html)).
+Its main use today is rapid prototyping of structured neural network architectures.
+For instance, it is expressive enough to [implement generalised cross-attention](https://github.com/bgavran/TensorType/blob/main/src/NN/Architectures/Transformer/Attention.idr#L9) (as described in the [Generalised Transformers blog post](https://glaive-research.org/2025/02/11/Generalized-Transformers-from-Applicative-Functors.html)).
 
 > [!NOTE]
 > TensorType is in early stages of development; expect breaking changes. Named axes are not yet fully integrated, and TensorType is not yet performant. Down the line the goal is to obtain performance systematically, not at the expense of types, but [because of them](#Aim-of-TensorType).
@@ -21,10 +26,11 @@ At the moment its main purpose is enabling rapid prototyping of structured neura
 * [Aim of TensorType](#Aim-of-TensorType)
 * [Technical details](#Technical-details)
 * [Planned features](#Planned-features)
+* [Contact](#Contact)
 
 ## Examples
 
-(taken from `examples/TensorManipulation.idr`)
+(taken from `examples/TensorManipulation.idr`, which has more)
 
 Import `Data.Tensor` at the top of your file.
 
@@ -48,7 +54,7 @@ myMatrix = ># [ [0, 1, 2, 3]
               , [8, 9, 10, 11]]
 ```
 
-This is a matrix with dimensions `3 x 4` with its axes named "j" and "k". In both examples them `>#` is used to populate the tensor with concrete values.
+This is a matrix with dimensions `3 x 4` with its axes named "j" and "k". In both examples `>#` is used to populate the tensor with concrete values.
 
 If you load these up in the REPL (`pack repl examples/TensorManipulation.idr`), you can print them:
 ```idris
@@ -60,17 +66,44 @@ TensorManipulation> :exec printLn myMatrix
  [ 8.0  9.0 10.0 11.0]]
 ```
 
-You can use functions analogous to NumPy's, such as `np.arange` and `np.reshape`:
+Unlike in PyTorch, every axis has a name, and the name is part of the type. Names persist through every operation, and operations check that they're consistent.
+You can read them back:
+```idris
+TensorManipulation> myMatrix.axisNames
+["j", "k"]
+```
+
+An axis is an ordinary value, so rather than writing `"j" ~~> 3` in every type that mentions it, we name it once and use the name. From here on every axis is bound once, and the types refer to the bindings:
 
 ```idris
-t1 : Tensor ["i" ~~> 6] Double
+I : Axis
+I = "i" ~~> 2
+
+J : Axis
+J = "j" ~~> 3
+
+K : Axis
+K = "k" ~~> 4
+
+L : Axis
+L = "l" ~~> 6
+
+||| `myMatrix` again, its axes by name. It is the same type
+myMatrix' : Tensor [J, K] Double
+myMatrix' = myMatrix
+```
+
+You can use functions analogous to PyTorch's, such as `torch.arange` and `torch.reshape`:
+
+```idris
+t1 : Tensor [L] Double
 t1 = arange
 
-t2 : Tensor ["i" ~~> 2, "j" ~~> 3] Double
+t2 : Tensor [I, J] Double
 t2 = reshape t1
 ```
 
-These do what you might expect if you're familiar with NumPy:
+These do what you might expect if you're familiar with PyTorch:
 ```idris
 TensorManipulation> :exec printLn t1
 [0.0 1.0 2.0 3.0 4.0 5.0]
@@ -79,16 +112,16 @@ TensorManipulation> :exec printLn t2
  [3.0 4.0 5.0]]
 ```
 
-The difference from NumPy is that these operations are typechecked - meaning they will fail _at compile-time_ if you supply an array with the wrong shape.
+The difference from PyTorch is that these operations are typechecked - meaning they will fail _at compile-time_ if you supply a tensor with the wrong shape.
 ```idris
 failing
-  failConcrete : Tensor ["j" ~~> 3, "k" ~~> 4] Double
+  failConcrete : Tensor [J, K] Double
   failConcrete = ># [ [0, 1, 2, 3, 999]
                     , [4, 5, 6, 7]
                     , [8, 9, 10, 11]]
 failing
   failReshape : Tensor ["i" ~~> 7, "j" ~~> 2] Double
-  failReshape = arange {n=7}
+  failReshape = reshape t1
 ```
 
 They will also fail if you inconsistently bind axis names, for instance if you bind the same name to two different sizes:
@@ -104,10 +137,10 @@ failing
 You can perform all sorts of familiar numeric operations:
 
 ```idris
-exampleSum : Tensor ["j" ~~> 3, "k" ~~> 4] Double
+exampleSum : Tensor [J, K] Double
 exampleSum = myMatrix + myMatrix
 
-exampleOp : Tensor ["j" ~~> 3, "k" ~~> 4] Double
+exampleOp : Tensor [J, K] Double
 exampleOp = abs (- (myMatrix * myMatrix) <&> (+7))
 ```
 
@@ -117,10 +150,10 @@ including standard linear algebra:
 dotExample : Tensor [] Double
 dotExample = dot t1 (t1 <&> (+5))
 
-matMulExample : Tensor ["i" ~~> 2, "k" ~~> 4] Double
+matMulExample : Tensor [I, K] Double
 matMulExample = matMul t2 myMatrix
 
-transposeExample : Tensor ["k" ~~> 4, "j" ~~> 3] Double
+transposeExample : Tensor [K, J] Double
 transposeExample = transposeMatrix myMatrix
 ```
 
@@ -136,15 +169,15 @@ All of these types are checked before you run your program. For instance, you ca
 
 ```idris
 failing
-  sumFail : Tensor ["j" ~~> 3, "k" ~~> 4] Double
+  sumFail : Tensor [J, K] Double
   sumFail = myMatrix + t1
   
 failing
-  matMulFail : Tensor ["i" ~~> 7] Double
+  matMulFail : Tensor [J] Double
   matMulFail = matMul myMatrix t1
 ```
 
-Like in NumPy, you can safely index into tensors, set values of tensors, and perform slicing:
+Like in PyTorch, you can index into tensors, set values of tensors, and perform slicing:
 
 ```idris
 ||| Retrieves the value of `myMatrix` at location [1, 2]
@@ -152,10 +185,10 @@ indexExample : Double
 indexExample = myMatrix ^. [1, 2]
 
 ||| Sets the value of `myMatrix` at location [1, 3] to 99 
-setExample : Tensor ["j" ~~> 3, "k" ~~> 4] Double
+setExample : Tensor [J, K] Double
 setExample = set myMatrix [1, 3] 99
 
-||| Takes the first two rows, and 1st column of t0
+||| Takes the first two rows, and 1st column of `myMatrix`
 sliceExample : Tensor ["j" ~~> 2, "k" ~~> 1] Double
 sliceExample = take [2, 1] myMatrix
 ```
@@ -164,7 +197,7 @@ which will all fail if you go out of bounds:
 ```idris
 failing
   indexExampleFail : Double
-  indexExampleFail = t1 ^. [7, 2]
+  indexExampleFail = t1 ^. [7]
 
 failing
   sliceFail : Tensor ["j" ~~> 10, "k" ~~> 2] Double
@@ -181,12 +214,12 @@ myMatrixAgain : Tensor ["j" ~> Vect 3, "k" ~> Vect 4] Double
 myMatrixAgain = myMatrix
 ```
 
-Here `Vect` does not refer to `Vect` from `Data.Vect`, but rather the `Vect` container implemented [here](https://github.com/bgavran/TensorType/blob/main/src/Data/Container/Base/Object/Instances.idr#L68).
+Here `Vect` does not refer to `Vect` from `Data.Vect`, but rather the `Vect` container implemented [here](https://github.com/bgavran/TensorType/blob/main/src/Data/Container/Base/Object/Instances.idr#L128).
 
 Everything we've seen above can be recast with this new type explicitly:
 
 ```idris
-t1again : Tensor ["i" ~> Vect 6] Double
+t1again : Tensor ["l" ~> Vect 6] Double
 t1again = arange
 ```
 
@@ -370,7 +403,7 @@ TensorManipulation> :exec printLn traversalExample
 [-42.0, 7.0, 46.0, 60.0, 2.0]
 ```
 
-All of these can be used to define novel network architectures, see [src/Architectures](https://github.com/bgavran/TensorType/tree/main/src/NN/Architectures) for examples.
+All of these can be used to define novel network architectures, see [src/NN/Architectures](https://github.com/bgavran/TensorType/tree/main/src/NN/Architectures) for examples.
 
 ## Installation instructions
 
@@ -406,7 +439,7 @@ TensorType's implementation hinges on three interdependent components:
 
 * **Containers** for **well-typed indexing of non-cubical tensors**: they allow us to validate that an index into a generalised tensor is not out of bounds at compile-time. Doing this with cubical containers is easy since they expose the size information at the type level (i.e. `Tensor ["i" ~> Vect 2] Double`), but once we move on to the world of applicative functors this is no longer the case. Checking that an index into a `Tensor ["b" ~> BinTreeNode] Double` is not out of bounds is only possible if the underlying functor additionally comes equipped with the data of the valid set of "shapes" and the valid "positions" for that shape. This is equivalent to asking that the functor is polynomial, or equivalently that the functor is the extension of some container.
 * **Applicative functors** for **generalised linear algebra**: they allow us to perform generalised linear algebra operations as described in the [Applicative Programming with Naperian Functors](https://www.cs.ox.ac.uk/people/jeremy.gibbons/publications/aplicative.pdf) paper.
-* **Dependent lenses** for **reshaping and traversing operations**: they allow us to define morphisms of containers, and therefore generalised tensor reshaping operations that do not operate on the content of the data, only the shape. These include views, reshapes, and traversals, and many other operations that appear in libraries like NumPy.
+* **Dependent lenses** for **reshaping and traversing operations**: they allow us to define morphisms of containers, and therefore generalised tensor reshaping operations that do not operate on the content of the data, only the shape. These include views, reshapes, and traversals, and many other operations that appear in libraries like PyTorch.
 
 To find out more about the container aspect of TensorType, check out the following [blog post](https://glaive-research.org/2026/01/21/Generalised-tensors.html).
 
@@ -430,7 +463,7 @@ The training harness and neural network aspects are based on the research from m
     * Strided (at various levels; boxed, bytes, but also column/row major, including research on feasibility of [strides for non-cubical tensors](https://en.wikipedia.org/wiki/Iliffe_vector))
     * Sparse
     * Tabulated/delayed (for Naperian tensors)
-  * Systematic optimisation via a FFI to a low-level kernel
+  * Systematic optimisation via an FFI to a low-level kernel
 * Other:
   * Pretty printing of tensors as described [here](https://blog.ezyang.com/2025/10/draw-high-dimensional-tensors-as-a-matrix-of-matrices/)
   * Better error reporting
@@ -438,4 +471,4 @@ The training harness and neural network aspects are based on the research from m
 
 ## Contact
 
-Contributions and collaboration are welcome, feel free to submit pull requests/issues or get in touch directly.
+Contributions and collaboration are welcome, feel free to submit pull requests/issues or get in touch directly at `tensortype@brunogavranovic.com`.
