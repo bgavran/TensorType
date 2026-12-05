@@ -2,9 +2,7 @@ module Data.Container.Base.Properties.Instances
 
 import Data.Fin
 import Data.Vect
-import Data.List
 import Data.List.Quantifiers
-import public Data.ComMonoid
 import Decidable.Equality
 import Data.Fin.Split
 import Data.Finite
@@ -22,6 +20,7 @@ import Data.Container.Base.Morphism.Instances
 
 import Data.Trees
 import Data.Functor.Products
+import Data.Functor.Algebra
 import Data.Layout
 import Data.Container.Base.TreeUtils
 
@@ -30,7 +29,6 @@ import Misc
 %hide Data.Vect.fromList
 %hide Prelude.toList
 %hide Prelude.(<|)
-%hide Data.Bag.Quantifiers.All
 
 
 {-------------------------------------------------------------------------------
@@ -419,7 +417,7 @@ public export
 enumerableIsFoldable : IsEnumerable c => IsFoldable c
 enumerableIsFoldable @{MkIsEnum e} = Along (!% (%! ((:%) e)))
 
-||| Lists and non-empty lists number their own positions
+||| Lists, non-empty lists and vectors number their own positions
 %hint
 public export
 listIsEnumerable : IsEnumerable List
@@ -430,34 +428,10 @@ public export
 list1IsEnumerable : IsEnumerable List1
 list1IsEnumerable = MkIsEnum (!: \n => (S n ** idIso))
 
-||| Every cubical container is enumerable: `Vect n` numbers its own positions
-||| The first rung of `IsCubical ⇒ IsEnumerable ⇒ IsFoldable ⇒ IsSummable`
 %hint
 public export
-cubicalIsEnumerable : IsCubical c => IsEnumerable c
-cubicalIsEnumerable @{Via n} = MkIsEnum (!: \() => (n ** idIso))
-
-%hint
-public export
-scalarIsEnumerable : IsEnumerable Scalar
-scalarIsEnumerable = MkIsEnum (!: \() => (1 ** unitIso))
-
-%hint
-public export
-unitContIsEnumerable : IsEnumerable UnitCont
-unitContIsEnumerable = MkIsEnum (!: \() => (0 ** voidIso))
-
-%hint
-public export
-pairIsEnumerable : IsEnumerable Pair
-pairIsEnumerable = MkIsEnum (!: \() => (2 ** boolIso))
-
-%hint
-public export
-maybeIsEnumerable : IsEnumerable Maybe
-maybeIsEnumerable = MkIsEnum (!: \b => case b of
-  False => (0 ** voidIso)
-  True => (1 ** unitIso))
+vectIsEnumerable : {n : Nat} -> IsEnumerable (Vect n)
+vectIsEnumerable = MkIsEnum (!: \() => (n ** idIso))
 
 ||| Forgetting the order of a list gives a bag
 public export
@@ -482,34 +456,39 @@ index = pick %>> mapToList
 
 ||| Requires making a choice of traversal order
 ||| Is there a good reason to prefer a particular order?
-||| The two round trips are erased holes; the tests check them at runtime
+||| The index of a position and the two round trips are not written yet
 %hint
 public export
 binTreeLeafIsEnumerable : IsEnumerable BinTreeLeaf
-binTreeLeafIsEnumerable = MkIsEnum (!: \b => (numLeaves b **
-  MkIso (inorderForward b) (inorderBackward b)))
+binTreeLeafIsEnumerable = MkIsEnum (!: \b => (numLeaves b ** MkIso
+  ?inorderForward_binTreeLeaf (BinTreeLeaf.inorderBackward b)
+  ?inorderForwardBackward_binTreeLeaf ?inorderBackwardForward_binTreeLeaf))
 
 %hint
 public export
 binTreeNodeIsEnumerable : IsEnumerable BinTreeNode
-binTreeNodeIsEnumerable = MkIsEnum (!: \b => (numNodes b **
-  MkIso (inorderForward b) (inorderBackward b)))
+binTreeNodeIsEnumerable = MkIsEnum (!: \b => (numNodes b ** MkIso
+  ?inorderForward_binTreeNode (BinTreeNode.inorderBackward b)
+  ?inorderForwardBackward_binTreeNode ?inorderBackwardForward_binTreeNode))
 
 %hint
 public export
 binTreeIsEnumerable : IsEnumerable BinTree
-binTreeIsEnumerable = MkIsEnum (!: \b => (numNodesAndLeaves b **
-  MkIso (inorderForward b) (inorderBackward b)))
+binTreeIsEnumerable = MkIsEnum (!: \b => (numNodesAndLeaves b ** MkIso
+  ?inorderForward_binTree (BinTree.inorderBackward b)
+  ?inorderForwardBackward_binTree ?inorderBackwardForward_binTree))
 
-||| The contents of a summable container, as a bag
+||| Any foldable functor can be given an algebra by summing its values
 public export
-contentsBag : IsSummable c => Ext c a -> Bag a
-contentsBag = toBag . extMap mapToBag
+algebraFoldable : {f : Type -> Type} ->
+  Foldable f => Num a => Algebra f a
+algebraFoldable = MkAlgebra sum
 
-||| The sum of the contents of a summable container
+||| The extension of a foldable container, as an instance so that search finds
+||| it, for `Vect'`, `List'`, the trees, and any container with `IsFoldable`
 public export
-reduce : IsSummable c => ComMonoid a => Ext c a -> a
-reduce = sum . contentsBag
+IsFoldable c => Num a => Algebra (Ext c) a where
+  reduce = sum
 
 public export
 argmax : Ord a => (isF : IsFoldable c) => (ne : IsNonEmpty c) =>

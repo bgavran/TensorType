@@ -26,7 +26,7 @@ record Model (a, b : AddCont) where
   Params : Type
   {auto pMon : ComMonoid Params}
   init : IO Params
-  run  : a >*< Const Params @{pMon} =%+> b
+  run  : (a >*< Const Params @{pMon}) =%+> b
 
 ||| Infix notation for the Model
 public export
