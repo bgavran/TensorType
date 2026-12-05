@@ -134,16 +134,6 @@ namespace List
   toList l@((S k) <| ind) = head ind :: toList
     (assert_smaller l (k <| tail ind))
 
-||| This is cheating, and this isn't a quotient container morphism
-public export
-chooseOrder : Bag =%> List
-chooseOrder = !% \n => (n ** MkFiniteSet)
-
-namespace Bag
-  public export
-  toBag : Ext Bag a -> Bag a
-  toBag = MkBag . toList . extMap chooseOrder
-
 namespace Vect
   public export
   fromVect : Vect n a -> Vect' n a
