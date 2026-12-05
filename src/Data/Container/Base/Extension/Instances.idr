@@ -134,11 +134,6 @@ namespace List
   toList l@((S k) <| ind) = head ind :: toList
     (assert_smaller l (k <| tail ind))
 
-||| Forgetting the order of a list gives a bag
-public export
-forgetOrder : List =%> Bag
-forgetOrder = !% \n => (n ** toFin)
-
 ||| This is cheating, and this isn't a quotient container morphism
 public export
 chooseOrder : Bag =%> List

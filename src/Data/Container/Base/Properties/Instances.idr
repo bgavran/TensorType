@@ -456,6 +456,11 @@ maybeIsEnumerable = MkIsEnum (!: \b => case b of
   False => (0 ** voidIso)
   True => (1 ** unitIso))
 
+||| Forgetting the order of a list gives a bag
+public export
+forgetOrder : List =%> Bag
+forgetOrder = !% \n => (n ** toFin)
+
 ||| Every foldable container is summable, through the order its fold chose
 %hint
 public export
